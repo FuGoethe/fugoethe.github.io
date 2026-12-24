@@ -1,4 +1,4 @@
-import { defineCollection } from "astro:content";
+import { defineCollection, reference } from "astro:content";
 import { z } from "astro/zod";
 import { glob } from "astro/loaders";
 import config from "@/config";
@@ -39,4 +39,42 @@ const pages = defineCollection({
   }),
 });
 
-export const collections = { posts, pages };
+const startups = defineCollection({
+  loader: glob({
+    pattern: "**/[^_]*.{md,mdx}",
+    base: "./src/content/startups",
+  }),
+  schema: ({ image }) =>
+    z.object({
+      name: z.string().min(1),
+      category: reference("categories"),
+      year: z.number().int().min(1900).max(new Date().getFullYear()),
+      status: z
+        .enum(["failed", "acquired", "pivoted", "dormant", "unknown"])
+        .default("failed"),
+      failureReason: z.array(z.string()).optional(),
+      summary: z.string().min(1),
+      description: z.string().optional(),
+      website: z.string().url().optional().nullable(),
+      founded: z.coerce.date().optional().nullable(),
+      closed: z.coerce.date().optional().nullable(),
+      featured: z.boolean().default(false),
+      ogImage: image().or(z.string()).optional(),
+      canonicalURL: z.string().url().optional(),
+    }),
+});
+
+const categories = defineCollection({
+  loader: glob({
+    pattern: "**/[^_]*.{md,mdx}",
+    base: "./src/content/categories",
+  }),
+  schema: z.object({
+    title: z.string().min(1),
+    description: z.string().optional(),
+    ogImage: z.string().optional(),
+    canonicalURL: z.string().url().optional(),
+  }),
+});
+
+export const collections = { posts, pages, startups, categories };
