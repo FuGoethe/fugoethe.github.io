@@ -6,6 +6,8 @@ export interface UIStrings {
     about: string;
     archives: string;
     search: string;
+    startups: string;
+    categories: string;
   };
   post: {
     publishedAt: string;

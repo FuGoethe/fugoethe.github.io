@@ -1,0 +1,203 @@
+---
+import { getCollection, render } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import { useTranslations } from "@/i18n";
+import config from "@/config";
+import { getRelativeLocaleUrl } from "astro:i18n";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+
+export async function getStaticPaths() {
+  const startups = await getCollection("startups");
+  return startups.map(entry => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+type Props = {
+  entry: import("astro:content").CollectionEntry<"startups">;
+};
+
+const { entry } = Astro.props as Props;
+const { Content } = await render(entry);
+
+const {
+  name,
+  category,
+  year,
+  status,
+  failureReason,
+  summary,
+  website,
+  founded,
+  closed,
+} = entry.data;
+
+// `category` is a resolved reference: { collection: "categories", id: string }
+const categoryId = typeof category === "object" && category ? category.id : category;
+
+const startupUrl = getRelativeLocaleUrl(locale, `startups/${entry.id}`);
+const categoryUrl = getRelativeLocaleUrl(locale, `categories/${categoryId}`);
+
+const pageTitle = `${name} | ${config.site.title}`;
+const metaDescription = summary;
+const canonicalURL = new URL(startupUrl, Astro.site?.href ?? Astro.url.origin)
+  .href;
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  headline: name,
+  description: summary,
+  ...(year && { datePublished: new Date(year, 0, 1).toISOString() }),
+  url: canonicalURL,
+  publisher: {
+    "@type": "Organization",
+    name: config.site.title,
+    ...(config.site.profile && { url: config.site.profile }),
+  },
+};
+
+const structuredDataJson = JSON.stringify(structuredData).replace(
+  /</g,
+  "\\u003c"
+);
+---
+
+<Layout
+  title={pageTitle}
+  description={metaDescription}
+  canonicalURL={canonicalURL}
+>
+  <Fragment slot="head">
+    <meta property="og:type" content="article" />
+    <meta property="article:section" content={categoryId ?? ""} />
+    <script
+      type="application/ld+json"
+      is:inline
+      set:html={structuredDataJson}
+    />
+  </Fragment>
+
+  <Header />
+
+  <Breadcrumb
+    items={[
+      { label: t.nav.home, href: getRelativeLocaleUrl(locale, "") },
+      {
+        label: category,
+        href: categoryUrl,
+      },
+      { label: name, href: undefined },
+    ]}
+  />
+
+  <main id="main-content" class="app-layout my-1" data-pagefind-body>
+    <article>
+      <h1
+        class="text-accent inline-block text-2xl font-bold sm:text-3xl"
+      >
+        {name}
+      </h1>
+
+      <div class="my-2 flex items-center gap-2">
+        {year && (
+          <>
+            <span class="text-muted-foreground">{year}</span>
+            <span aria-hidden="true" class="mx-2">|</span>
+          </>
+        )}
+        <span class="text-muted-foreground">{status}</span>
+      </div>
+
+      {category && (
+        <div class="my-4">
+          <span class="text-muted-foreground">Category:</span>{" "}
+          <a
+            href={categoryUrl}
+            class="text-accent decoration-dashed underline-offset-4 hover:underline"
+          >
+            {categoryId}
+          </a>
+        </div>
+      )}
+
+      {website && (
+        <div class="my-4">
+          <span class="text-muted-foreground">Website:</span>{" "}
+          <a
+            href={website}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-accent underline-offset-4 hover:underline"
+          >
+            {website}
+          </a>
+        </div>
+      )}
+
+      {(founded || closed) && (
+        <div class="my-4">
+          {founded && (
+            <>
+              <span class="text-muted-foreground">Founded:</span>{" "}
+              <time
+                datetime={new Date(founded).toISOString()}
+                class="text-accent underline-offset-4 hover:underline"
+              >
+                {new Date(founded).toLocaleDateString(undefined, {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </time>
+            </>
+          )}
+          {closed && founded && <span class="mx-2">|</span>}
+          {closed && (
+            <>
+              <span class="text-muted-foreground">Closed:</span>{" "}
+              <time
+                datetime={new Date(closed).toISOString()}
+                class="text-accent underline-offset-4 hover:underline"
+              >
+                {new Date(closed).toLocaleDateString(undefined, {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </time>
+            </>
+          )}
+        </div>
+      )}
+
+      {failureReason && failureReason.length > 0 && (
+        <div class="my-6">
+          <h2 class="text-lg font-semibold mb-2">Failure reasons</h2>
+          <ul class="list-disc pl-5">
+            {failureReason.map(reason => (
+              <li>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div class="post-body mt-8 app-prose max-w-app">
+        <Content />
+      </div>
+    </article>
+  </main>
+  <Footer />
+</Layout>
+
+<script is:inline>
+  document.addEventListener("astro:page-load", () => {
+    document.scrollTo({ left: 0, top: 0, behavior: "instant" });
+  });
+</script>

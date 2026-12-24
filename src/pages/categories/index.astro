@@ -1,0 +1,74 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import { useTranslations } from "@/i18n";
+import config from "@/config";
+import { getRelativeLocaleUrl } from "astro:i18n";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+
+const categories = await getCollection("categories");
+
+const pageTitle = `${t.nav.categories} | ${config.site.title}`;
+const metaDescription = "Browse startup stories by category.";
+const categoriesUrl = getRelativeLocaleUrl(locale, "categories");
+const canonicalURL = new URL(categoriesUrl, Astro.site?.href ?? Astro.url.origin)
+  .href;
+---
+
+<Layout
+  title={pageTitle}
+  description={metaDescription}
+  canonicalURL={canonicalURL}
+>
+  <Header />
+
+  <Breadcrumb
+    items={[
+      { label: t.nav.home, href: getRelativeLocaleUrl(locale, "") },
+      { label: t.nav.categories, href: categoriesUrl },
+    ]}
+  />
+
+  <main id="main-content" class="app-layout my-1" data-pagefind-body>
+    <h1 class="text-accent inline-block text-2xl font-bold sm:text-3xl">
+      {t.nav.categories}
+    </h1>
+
+    <p class="my-4 app-prose max-w-app">{metaDescription}</p>
+
+    {categories.length > 0 ? (
+      <ul class="space-y-6">
+        {categories.map(category => {
+          const { title, description } = category.data;
+          const categoryUrl = getRelativeLocaleUrl(
+            locale,
+            `categories/${category.id}`
+          );
+          return (
+            <li class="border-border border-b pb-6 last:border-b-0">
+              <a
+                href={categoryUrl}
+                class="text-accent text-lg font-medium decoration-dashed underline-offset-4 hover:underline"
+              >
+                {title}
+              </a>
+              {description && (
+                <p class="mt-1">{description}</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <p class="mt-6 text-muted-foreground">
+        No categories yet.
+      </p>
+    )}
+  </main>
+  <Footer />
+</Layout>

@@ -8,6 +8,8 @@ export default {
     about: "About",
     archives: "Archives",
     search: "Search",
+    startups: "Startups",
+    categories: "Categories",
   },
   post: {
     publishedAt: "Published at",

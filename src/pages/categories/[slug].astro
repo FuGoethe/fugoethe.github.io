@@ -1,0 +1,151 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import Breadcrumb from "@/components/Breadcrumb.astro";
+import { useTranslations } from "@/i18n";
+import config from "@/config";
+import { getRelativeLocaleUrl } from "astro:i18n";
+
+const locale = Astro.currentLocale ?? config.site.lang;
+const t = useTranslations(locale);
+
+export async function getStaticPaths() {
+  const categories = await getCollection("categories");
+  return categories.map(entry => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+type Props = {
+  entry: import("astro:content").CollectionEntry<"categories">;
+};
+
+const { entry } = Astro.props as Props;
+const { title, description } = entry.data;
+
+const allStartups = await getCollection("startups");
+const categoryStartups = allStartups.filter(
+  startup =>
+    (startup.data.category as { id: string }).id === entry.id
+);
+
+const categoryUrl = getRelativeLocaleUrl(locale, `categories/${entry.id}`);
+
+const pageTitle = `${title} | ${config.site.title}`;
+const metaDescription = description ?? title;
+const canonicalURL = new URL(categoryUrl, Astro.site?.href ?? Astro.url.origin)
+  .href;
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: title,
+  description: metaDescription,
+  url: canonicalURL,
+  publisher: {
+    "@type": "Organization",
+    name: config.site.title,
+    ...(config.site.profile && { url: config.site.profile }),
+  },
+};
+
+const structuredDataJson = JSON.stringify(structuredData).replace(
+  /</g,
+  "\\u003c"
+);
+---
+
+<Layout
+  title={pageTitle}
+  description={metaDescription}
+  canonicalURL={canonicalURL}
+>
+  <Fragment slot="head">
+    <meta property="og:type" content="website" />
+    <script
+      type="application/ld+json"
+      is:inline
+      set:html={structuredDataJson}
+    />
+  </Fragment>
+
+  <Header />
+
+  <Breadcrumb
+    items={[
+      { label: t.nav.home, href: getRelativeLocaleUrl(locale, "") },
+      { label: t.nav.categories, href: getRelativeLocaleUrl(locale, "categories") },
+      { label: title, href: undefined },
+    ]}
+  />
+
+  <main id="main-content" class="app-layout my-1" data-pagefind-body>
+    <article>
+      <h1 class="text-accent inline-block text-2xl font-bold sm:text-3xl">
+        {title}
+      </h1>
+
+      {description && (
+        <div class="my-4 app-prose max-w-app">{description}</div>
+      )}
+
+      {categoryStartups.length > 0 ? (
+        <>
+          <h2 class="mt-10 mb-4 text-lg font-semibold">
+            {categoryStartups.length} startup
+            {categoryStartups.length !== 1 ? "s" : ""}
+          </h2>
+          <ul class="space-y-4">
+            {categoryStartups.map(startup => {
+              const { name, summary, year, status, website } = startup.data;
+              const startupUrl = getRelativeLocaleUrl(
+                locale,
+                `startups/${startup.id}`
+              );
+              return (
+                <li class="border-border border-b pb-4 last:border-b-0">
+                  <a
+                    href={startupUrl}
+                    class="text-accent text-lg font-medium decoration-dashed underline-offset-4 hover:underline"
+                  >
+                    {name}
+                  </a>
+                  <div class="my-1 flex items-center gap-2 text-sm text-muted-foreground">
+                    {year && <span>{year}</span>}
+                    {year && status && <span aria-hidden="true">·</span>}
+                    {status && <span>{status}</span>}
+                  </div>
+                  {summary && <p class="mt-1 text-sm">{summary}</p>}
+                  {website && (
+                    <a
+                      href={website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-xs text-accent underline-offset-4 hover:underline"
+                    >
+                      {website}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <p class="mt-6 text-muted-foreground">
+          No startups in this category yet.
+        </p>
+      )}
+    </article>
+  </main>
+  <Footer />
+</Layout>
+
+<script is:inline>
+  document.addEventListener("astro:page-load", () => {
+    document.scrollTo({ left: 0, top: 0, behavior: "instant" });
+  });
+</script>
